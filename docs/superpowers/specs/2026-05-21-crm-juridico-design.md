@@ -135,7 +135,7 @@ Todas têm `id uuid PK default gen_random_uuid()`, `created_at timestamptz defau
 
 **Para `authenticated`** (advogados logados): policy `USING (true) WITH CHECK (true)` em ALL para todas as tabelas. Acesso total.
 
-**Para `anon`** (cliente externo): SEM policies diretas. Acesso só através de 4 funções `security definer`:
+**Para `anon`** (cliente externo): SEM policies diretas. Acesso só através de 5 funções `security definer`:
 - `get_cliente_publico(p_token uuid)` → retorna dados básicos do cliente
 - `get_processos_publicos(p_token uuid)` → processos do cliente com `visivel_cliente=true`
 - `get_prazos_publicos(p_token uuid, p_processo_id uuid default null)` → prazos visíveis (opcionalmente filtrados por processo)
