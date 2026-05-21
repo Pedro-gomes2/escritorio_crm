@@ -1,5 +1,8 @@
 import { requireAuth, signOut } from './auth.js';
 import { parseHash } from './lib/router.js';
+import { supabase } from './supabase-config.js';
+import { toast } from './lib/ui.js';
+import { data as fmtData } from './lib/format.js';
 export { parseHash };
 
 const MODULES = {
@@ -10,6 +13,9 @@ const MODULES = {
   'processos-detalhe': () => import('./modules/processo-detalhe.js'),
   prazos: () => import('./modules/prazos.js'),
   financeiro: () => import('./modules/financeiro.js'),
+  tarefas: () => import('./modules/tarefas.js'),
+  calendario: () => import('./modules/calendario.js'),
+  config: () => import('./modules/configuracoes.js'),
 };
 
 async function route() {
@@ -24,7 +30,7 @@ async function route() {
     await mod.render(container, params);
   } catch (e) {
     console.error(e);
-    container.innerHTML = `<p style="color:var(--erro)">Erro carregando módulo: ${e.message}</p>`;
+    container.innerHTML = `<p style="color:var(--urgent)">Erro carregando módulo: ${e.message}</p>`;
   }
 }
 
@@ -35,13 +41,19 @@ function highlightSidebar(module) {
 }
 
 function setBreadcrumb(module) {
-  const map = { dashboard: 'Dashboard', crm: 'CRM de Leads', clientes: 'Clientes', processos: 'Processos', 'processos-detalhe': 'Detalhe do Processo', prazos: 'Prazos & Audiências', financeiro: 'Financeiro' };
+  const map = {
+    dashboard: 'Dashboard', crm: 'CRM Leads', clientes: 'Clientes',
+    processos: 'Processos', 'processos-detalhe': 'Detalhe do Processo',
+    prazos: 'Prazos & Audiências', financeiro: 'Financeiro',
+    tarefas: 'Tarefas (Kanban)', calendario: 'Calendário',
+    config: 'Configurações',
+  };
   const el = document.getElementById('breadcrumb');
   if (el) el.textContent = map[module] ?? '';
 }
 
 function initTheme() {
-  const saved = localStorage.getItem('tema') || 'light';
+  const saved = localStorage.getItem('tema') || 'dark';
   document.documentElement.dataset.theme = saved;
   const btn = document.getElementById('theme-toggle');
   if (btn) btn.textContent = saved === 'dark' ? '☀️' : '🌙';
@@ -62,6 +74,136 @@ function toggleSidebar() {
   localStorage.setItem('sidebar-collapsed', shell.classList.contains('collapsed') ? '1' : '0');
 }
 
+// ===== Bell (notificações) =====
+let bellDropdownOpen = false;
+
+async function loadBellAlerts() {
+  const agora = new Date();
+  const em24h = new Date(agora.getTime() + 24 * 3600 * 1000);
+  const em48h = new Date(agora.getTime() + 48 * 3600 * 1000);
+
+  const [prazosResp, tarefasResp] = await Promise.all([
+    supabase.from('prazos_audiencias')
+      .select('id, tipo, descricao, data_hora, fatal, processo_id, processos!inner(numero_processo, clientes!inner(nome))')
+      .eq('concluido', false)
+      .lte('data_hora', em48h.toISOString())
+      .order('data_hora'),
+    supabase.from('tarefas')
+      .select('id, titulo, prazo_final, prioridade, processo_id, cliente_id, clientes(nome)')
+      .not('prazo_final', 'is', null)
+      .lte('prazo_final', em48h.toISOString())
+      .order('prazo_final'),
+  ]);
+
+  const items = [];
+  (prazosResp.data ?? []).forEach(p => {
+    const t = new Date(p.data_hora);
+    const urgente = t <= em24h;
+    items.push({
+      tipo: p.tipo === 'audiencia' ? 'Audiência' : 'Prazo',
+      fatal: p.fatal,
+      titulo: p.descricao ?? p.tipo,
+      data: p.data_hora,
+      meta: `${p.processos?.clientes?.nome ?? ''} · ${p.processos?.numero_processo ?? ''}`,
+      urgente,
+      href: `#processos/${p.processo_id}`,
+    });
+  });
+  (tarefasResp.data ?? []).forEach(t => {
+    const d = new Date(t.prazo_final);
+    const urgente = d <= em24h;
+    items.push({
+      tipo: 'Tarefa',
+      fatal: t.prioridade === 'urgente',
+      titulo: t.titulo,
+      data: t.prazo_final,
+      meta: t.clientes?.nome ?? '',
+      urgente,
+      href: '#tarefas',
+    });
+  });
+  items.sort((a, b) => new Date(a.data) - new Date(b.data));
+  return items;
+}
+
+async function refreshBell() {
+  try {
+    const items = await loadBellAlerts();
+    const badge = document.getElementById('bell-badge');
+    if (items.length > 0) { badge.textContent = items.length; badge.style.display = 'inline-block'; }
+    else badge.style.display = 'none';
+    renderBellDropdown(items);
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function renderBellDropdown(items) {
+  let dd = document.getElementById('bell-dropdown');
+  if (!dd) {
+    dd = document.createElement('div');
+    dd.id = 'bell-dropdown';
+    dd.className = 'bell-dropdown';
+    dd.style.display = 'none';
+    document.body.appendChild(dd);
+  }
+  dd.innerHTML = `<h3>Próximas 48h</h3>` +
+    (items.length === 0
+      ? '<div class="bell-empty">Nada urgente. 🎉</div>'
+      : items.map(it => `
+        <div class="bell-item" onclick="location.hash='${it.href}';document.getElementById('bell-dropdown').style.display='none';">
+          <div class="bell-item-titulo">
+            ${it.fatal || it.urgente ? '<span class="badge badge-fatal">!</span>' : ''}
+            <span>${it.tipo}: ${escapeHtml(it.titulo)}</span>
+          </div>
+          <div class="bell-item-meta">${fmtData(it.data)} · ${escapeHtml(it.meta)}</div>
+        </div>`).join(''));
+}
+
+function toggleBell() {
+  const dd = document.getElementById('bell-dropdown');
+  if (!dd) return;
+  bellDropdownOpen = !bellDropdownOpen;
+  dd.style.display = bellDropdownOpen ? 'block' : 'none';
+}
+
+// ===== Topbar search (mini-CRM global) =====
+let searchTimer;
+async function setupGlobalSearch() {
+  const input = document.getElementById('topbar-search');
+  let dropdown;
+  const close = () => { if (dropdown) { dropdown.remove(); dropdown = null; } };
+  input.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    const q = input.value.trim();
+    if (!q) { close(); return; }
+    searchTimer = setTimeout(async () => {
+      const { data } = await supabase.from('clientes')
+        .select('id, nome, telefone, cpf_cnpj')
+        .or(`nome.ilike.%${q}%,cpf_cnpj.ilike.%${q}%`)
+        .limit(8);
+      close();
+      dropdown = document.createElement('div');
+      dropdown.className = 'bell-dropdown';
+      dropdown.style.right = '120px'; dropdown.style.width = '320px';
+      dropdown.innerHTML = (data ?? []).length === 0
+        ? '<div class="bell-empty">Nenhum cliente.</div>'
+        : data.map(c => `<div class="bell-item" onclick="location.hash='#clientes/${c.id}';document.querySelector('.bell-dropdown[data-search]')?.remove();document.getElementById('topbar-search').value='';">
+            <div class="bell-item-titulo">${escapeHtml(c.nome)}</div>
+            <div class="bell-item-meta">${c.cpf_cnpj ?? ''} ${c.telefone ?? ''}</div>
+          </div>`).join('');
+      dropdown.dataset.search = '1';
+      document.body.appendChild(dropdown);
+    }, 220);
+  });
+  input.addEventListener('blur', () => setTimeout(close, 200));
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); input.focus(); }
+  });
+}
+
+function escapeHtml(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
 async function init() {
   if (!await requireAuth()) return;
   initTheme();
@@ -69,6 +211,16 @@ async function init() {
   document.getElementById('theme-toggle').onclick = toggleTheme;
   document.getElementById('sidebar-toggle').onclick = toggleSidebar;
   document.getElementById('logout-btn').onclick = signOut;
+  document.getElementById('bell-btn').onclick = toggleBell;
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#bell-btn') && !e.target.closest('#bell-dropdown')) {
+      const dd = document.getElementById('bell-dropdown');
+      if (dd) { dd.style.display = 'none'; bellDropdownOpen = false; }
+    }
+  });
+  setupGlobalSearch();
+  await refreshBell();
+  setInterval(refreshBell, 60_000);
   window.addEventListener('hashchange', route);
   await route();
 }
