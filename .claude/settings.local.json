@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls ~/.claude/plugins/installed/superpowers/skills | head -20; echo ---; ls ~/.claude/plugins/installed/superpowers/skills | wc -l; echo ---; ls ~/.claude/skills 2>&1 | head; echo ---; grep -r enabledPlugins ~/.claude/settings.json ~/.claude/config.json 2>/dev/null)",
+      "Bash(mkdir -p ~/.claude/skills)",
+      "Bash(cp -r ~/.claude/plugins/installed/superpowers/skills/* ~/.claude/skills/)"
+    ]
+  }
+}

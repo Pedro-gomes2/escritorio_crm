@@ -1,0 +1,10 @@
+{
+  "name": "crm-juridico-kelly-viana",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/",
+    "serve": "npx http-server -p 5173 -c-1"
+  }
+}
