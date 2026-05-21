@@ -1,5 +1,5 @@
 import { supabase } from '../supabase-config.js';
-import { call, modal, toast, el, confirmar } from '../lib/ui.js';
+import { call, modal, toast, el, confirmar, modalConfirmDigitando } from '../lib/ui.js';
 import { telefone as fmtTel, whatsappLink, money, data as fmtData } from '../lib/format.js';
 
 export async function render(container, params = {}) {
@@ -42,10 +42,13 @@ async function renderPerfil(container, id) {
   const cli = await call(supabase.from('clientes').select('*').eq('id', id).single());
   if (!cli) return;
   container.innerHTML = `
-    <header style="margin-bottom:16px;">
-      <a href="#clientes" style="font-size:13px;">← Voltar para clientes</a>
-      <h1 style="margin-top:8px;">${escapeHtml(cli.nome)}</h1>
-      <p style="color:var(--texto-suave);font-size:13px;">${escapeHtml(cli.cpf_cnpj ?? '')} · ${fmtTel(cli.telefone)} · ${escapeHtml(cli.email ?? '')}</p>
+    <header style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+      <div>
+        <a href="#clientes" style="font-size:13px;">← Voltar para clientes</a>
+        <h1 style="margin-top:8px;">${escapeHtml(cli.nome)}</h1>
+        <p style="color:var(--texto-suave);font-size:13px;">${escapeHtml(cli.cpf_cnpj ?? '')} · ${fmtTel(cli.telefone)} · ${escapeHtml(cli.email ?? '')}</p>
+      </div>
+      <button class="btn-danger" id="btn-excluir-cliente">🗑 Excluir cliente</button>
     </header>
     <div class="tabs">
       <button class="tab active" data-tab="dados">Dados</button>
@@ -70,7 +73,21 @@ async function renderPerfil(container, id) {
     t.classList.add('active');
     renderers[t.dataset.tab]();
   });
+  container.querySelector('#btn-excluir-cliente').onclick = () => excluirCliente(cli);
   renderers.dados();
+}
+
+async function excluirCliente(cli) {
+  const ok = await modalConfirmDigitando({
+    titulo: 'Excluir cliente',
+    mensagem: `Isso apagará <strong>PERMANENTEMENTE</strong> o cliente <strong>${escapeHtml(cli.nome)}</strong> e TODOS os processos, prazos, andamentos, documentos e lançamentos financeiros vinculados a ele. Não há recuperação.`,
+    paraDigitar: cli.nome,
+  });
+  if (!ok) return;
+  const { error } = await supabase.from('clientes').delete().eq('id', cli.id);
+  if (error) { toast(error.message, 'erro'); return; }
+  toast('Cliente excluído', 'sucesso');
+  location.hash = '#clientes';
 }
 
 function tabDados(body, cli, reload) {
