@@ -3,7 +3,21 @@
     "allow": [
       "Bash(ls ~/.claude/plugins/installed/superpowers/skills | head -20; echo ---; ls ~/.claude/plugins/installed/superpowers/skills | wc -l; echo ---; ls ~/.claude/skills 2>&1 | head; echo ---; grep -r enabledPlugins ~/.claude/settings.json ~/.claude/config.json 2>/dev/null)",
       "Bash(mkdir -p ~/.claude/skills)",
-      "Bash(cp -r ~/.claude/plugins/installed/superpowers/skills/* ~/.claude/skills/)"
+      "Bash(cp -r ~/.claude/plugins/installed/superpowers/skills/* ~/.claude/skills/)",
+      "Bash(docker compose *)",
+      "Bash(curl -s -X GET \"http://localhost:8080/instance/connect/kelly\" -H \"apikey: B3040E79CD15-42DB-8C53-FD126B8BF79D\")",
+      "Bash(docker info *)",
+      "Bash(docker system *)",
+      "Bash(curl -s http://localhost:8080)",
+      "Bash(curl -s \"http://localhost:8080/instance/fetchInstances\" -H \"apikey: kelly-evo-2026-MUDE-ISTO\")",
+      "Bash(curl -s \"http://localhost:8080/instance/connect/kelly\" -H \"apikey: kelly-evo-2026-MUDE-ISTO\")",
+      "Bash(curl -s -X DELETE \"http://localhost:8080/instance/delete/kelly\" -H \"apikey: kelly-evo-2026-MUDE-ISTO\")",
+      "Bash(curl -s -X POST \"http://localhost:8080/instance/create\" -H \"apikey: kelly-evo-2026-MUDE-ISTO\" -H \"Content-Type: application/json\" -d '{\"instanceName\":\"kelly\",\"qrcode\":true,\"integration\":\"WHATSAPP-BAILEYS\"}')",
+      "Bash(docker exec *)",
+      "Bash(curl -s \"http://localhost:8080/instance/qrCode/kelly\" -H \"apikey: kelly-evo-2026-MUDE-ISTO\")",
+      "Bash(curl -s \"http://localhost:8080/instance/qr/kelly\" -H \"apikey: kelly-evo-2026-MUDE-ISTO\")",
+      "Bash(git add *)",
+      "Bash(git commit *)"
     ]
   }
 }
