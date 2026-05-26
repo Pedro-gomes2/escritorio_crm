@@ -49,7 +49,10 @@ async function renderPerfil(container, id) {
         <h1 style="margin-top:8px;">${escapeHtml(cli.nome)}</h1>
         <p style="color:var(--texto-suave);font-size:13px;">${escapeHtml(cli.cpf_cnpj ?? '')} · ${fmtTel(cli.telefone)} · ${escapeHtml(cli.email ?? '')}</p>
       </div>
-      <button class="btn-danger" id="btn-excluir-cliente">🗑 Excluir cliente</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn-secondary" id="btn-gerar-peca">📄 Gerar peça</button>
+        <button class="btn-danger" id="btn-excluir-cliente">🗑 Excluir cliente</button>
+      </div>
     </header>
     <div class="tabs">
       <button class="tab active" data-tab="dados">Dados</button>
@@ -75,8 +78,42 @@ async function renderPerfil(container, id) {
     renderers[t.dataset.tab]();
   });
   container.querySelector('#btn-excluir-cliente').onclick = () => excluirCliente(cli);
+  container.querySelector('#btn-gerar-peca').onclick = () => abrirGerarPeca(cli, null);
   renderers.dados();
 }
+
+async function abrirGerarPeca(cli, processoId) {
+  const modelos = await call(supabase.from('modelos_peticao').select('id, nome, categoria').order('categoria').order('nome'));
+  if (!modelos) return;
+  if (modelos.length === 0) {
+    toast('Nenhum modelo cadastrado. Vai em "Modelos de peças" pra criar.', 'erro');
+    return;
+  }
+  const form = el('div');
+  form.innerHTML = `
+    <div class="form-row">
+      <label>Modelo</label>
+      <select id="g-modelo">
+        ${modelos.map(m => `<option value="${m.id}">${escapeHtml((m.categoria ? '[' + m.categoria + '] ' : '') + m.nome)}</option>`).join('')}
+      </select>
+    </div>
+    <p style="font-size:13px;color:var(--texto-suave);">
+      A peça abrirá em nova aba, já preenchida com dados deste cliente${processoId ? ' e processo' : ''}. Você pode imprimir, salvar como PDF (impressão → "Salvar como PDF") ou salvar nos documentos.
+    </p>`;
+  await modal({
+    titulo: 'Gerar peça preenchida',
+    conteudo: form,
+    textoConfirm: 'Abrir peça',
+    onConfirm: async (b) => {
+      const modeloId = b.querySelector('#g-modelo').value;
+      const url = `peticao.html?modelo=${modeloId}&cliente=${cli.id}${processoId ? `&processo=${processoId}` : ''}`;
+      window.open(url, '_blank');
+      return true;
+    },
+  });
+}
+
+export { abrirGerarPeca };
 
 async function excluirCliente(cli) {
   const ok = await modalConfirmDigitando({

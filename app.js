@@ -16,6 +16,7 @@ const MODULES = {
   tarefas: () => import('./modules/tarefas.js'),
   calendario: () => import('./modules/calendario.js'),
   config: () => import('./modules/configuracoes.js'),
+  modelos: () => import('./modules/modelos.js'),
 };
 
 async function route() {
@@ -46,7 +47,7 @@ function setBreadcrumb(module) {
     processos: 'Processos', 'processos-detalhe': 'Detalhe do Processo',
     prazos: 'Prazos & Audiências', financeiro: 'Financeiro',
     tarefas: 'Tarefas (Kanban)', calendario: 'Calendário',
-    config: 'Configurações',
+    config: 'Configurações', modelos: 'Modelos de peças',
   };
   const el = document.getElementById('breadcrumb');
   if (el) el.textContent = map[module] ?? '';

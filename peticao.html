@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Geração de peça — Kelly Viana Advocacia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    body { background: #e5e0d3; font-family: 'Inter', sans-serif; }
+    .peticao-toolbar {
+      position: sticky; top: 0; z-index: 10;
+      background: var(--navy-900); color: white;
+      padding: 12px 24px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    .peticao-toolbar h1 { color: var(--gold-300); font-size: 18px; }
+    .peticao-toolbar .actions { display: flex; gap: 8px; }
+    .peticao-toolbar button { padding: 8px 14px; border-radius: 6px; font-size: 13px; }
+    .peticao-paper {
+      background: white; color: #111;
+      max-width: 21cm; min-height: 29.7cm;
+      margin: 24px auto; padding: 3cm 2.5cm;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.15);
+      font-family: 'Times New Roman', Times, serif;
+      font-size: 12pt; line-height: 1.5;
+    }
+    .peticao-paper h1 { font-family: 'Times New Roman', serif; font-size: 14pt; }
+    .peticao-paper h2 { font-family: 'Times New Roman', serif; font-size: 13pt; margin-top: 16px; }
+    .peticao-paper h3 { font-family: 'Times New Roman', serif; font-size: 12pt; margin-top: 12px; }
+    .peticao-paper p { margin-bottom: 12px; text-align: justify; }
+    .peticao-warn {
+      background: #fff3cd; color: #664d03;
+      padding: 12px 24px; border-bottom: 1px solid #ffe69c;
+      font-size: 13px; text-align: center;
+    }
+    @media print {
+      body { background: white; }
+      .peticao-toolbar, .peticao-warn { display: none; }
+      .peticao-paper { box-shadow: none; margin: 0; padding: 0; max-width: none; min-height: auto; }
+      @page { size: A4; margin: 2.5cm 2cm 2.5cm 3cm; }
+    }
+  </style>
+</head>
+<body>
+  <header class="peticao-toolbar">
+    <h1 id="titulo">Carregando...</h1>
+    <div class="actions">
+      <button class="btn-secondary" id="btn-voltar">← Voltar</button>
+      <button class="btn-secondary" id="btn-salvar-doc">📎 Salvar nos documentos</button>
+      <button class="btn-primary" id="btn-imprimir">🖨 Imprimir / Salvar PDF</button>
+    </div>
+  </header>
+  <div id="warn-area"></div>
+  <article class="peticao-paper" id="paper">
+    <div class="spinner-wrap"><div class="spinner"></div></div>
+  </article>
+  <script type="module" src="peticao.js"></script>
+</body>
+</html>

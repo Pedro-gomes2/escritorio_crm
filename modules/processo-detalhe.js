@@ -2,7 +2,7 @@ import { supabase } from '../supabase-config.js';
 import { call, modal, toast, el, confirmar } from '../lib/ui.js';
 import { data as fmtData, googleCalendarUrl } from '../lib/format.js';
 import { linkDocumento, uploadFiles, deleteDocumento, makeDropzone, formatTamanho } from '../lib/storage.js';
-import { openDocModal } from './clientes.js';
+import { openDocModal, abrirGerarPeca } from './clientes.js';
 
 export async function render(container, params) {
   if (!params?.id) { container.innerHTML = '<p>Processo não informado.</p>'; return; }
@@ -11,11 +11,14 @@ export async function render(container, params) {
   const proc = await call(supabase.from('processos').select('*, clientes(id, nome)').eq('id', id).single());
   if (!proc) return;
   container.innerHTML = `
-    <header style="margin-bottom:16px;">
-      <a href="#clientes/${proc.cliente_id}" style="font-size:13px;">← Voltar para ${escapeHtml(proc.clientes?.nome ?? 'cliente')}</a>
-      <h1 style="margin-top:8px;">${escapeHtml(proc.numero_processo ?? 'Processo sem número')}</h1>
-      <p style="color:var(--texto-suave);font-size:13px;">${escapeHtml(proc.vara ?? '')} · ${escapeHtml(proc.comarca ?? '')} · ${escapeHtml(proc.area ?? '')} · <span class="badge badge-${proc.status}">${proc.status}</span> ${proc.visivel_cliente ? '· 👁️ visível ao cliente' : ''}</p>
-      <p style="margin-top:8px;">${escapeHtml(proc.objeto ?? '')}</p>
+    <header style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+      <div>
+        <a href="#clientes/${proc.cliente_id}" style="font-size:13px;">← Voltar para ${escapeHtml(proc.clientes?.nome ?? 'cliente')}</a>
+        <h1 style="margin-top:8px;">${escapeHtml(proc.numero_processo ?? 'Processo sem número')}</h1>
+        <p style="color:var(--texto-suave);font-size:13px;">${escapeHtml(proc.vara ?? '')} · ${escapeHtml(proc.comarca ?? '')} · ${escapeHtml(proc.area ?? '')} · <span class="badge badge-${proc.status}">${proc.status}</span> ${proc.visivel_cliente ? '· 👁️ visível ao cliente' : ''}</p>
+        <p style="margin-top:8px;">${escapeHtml(proc.objeto ?? '')}</p>
+      </div>
+      <button class="btn-secondary" id="btn-gerar-peca-proc">📄 Gerar peça</button>
     </header>
     <div class="tabs">
       <button class="tab active" data-tab="documentos">Documentos</button>
@@ -34,6 +37,8 @@ export async function render(container, params) {
     t.classList.add('active');
     tabs[t.dataset.tab]();
   });
+  container.querySelector('#btn-gerar-peca-proc').onclick = () =>
+    abrirGerarPeca(proc.clientes, proc.id);
   tabs.documentos();
 }
 
