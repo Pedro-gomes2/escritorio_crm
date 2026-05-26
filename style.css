@@ -299,6 +299,33 @@ tbody tr:hover td { background: var(--surface-2); cursor: pointer; }
 .cliente-item:last-child { border-bottom: none; }
 .cliente-item:hover { background: #f5f0e6; cursor: pointer; padding-left: 8px; transition: padding 0.15s; }
 
+/* ========== Dropzone de upload ========== */
+.dropzone {
+  flex: 1;
+  border: 2px dashed var(--borda);
+  border-radius: 8px;
+  padding: 18px;
+  text-align: center;
+  color: var(--texto-suave);
+  transition: background 0.15s, border-color 0.15s;
+  font-size: 13px;
+}
+.dropzone:hover { border-color: var(--gold-500); color: var(--texto); }
+.dropzone.drag-over {
+  border-color: var(--gold-500);
+  background: rgba(201, 169, 97, 0.08);
+  color: var(--gold-500);
+}
+.btn-link {
+  background: transparent;
+  color: var(--gold-500);
+  text-decoration: underline;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.btn-link:hover { color: var(--gold-300); }
+
 /* ========== Painel lateral (CRM lead com chat) ========== */
 .panel-overlay {
   position: fixed; inset: 0; z-index: 850;

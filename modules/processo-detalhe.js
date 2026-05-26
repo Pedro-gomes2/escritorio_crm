@@ -1,6 +1,7 @@
 import { supabase } from '../supabase-config.js';
 import { call, modal, toast, el, confirmar } from '../lib/ui.js';
 import { data as fmtData, googleCalendarUrl } from '../lib/format.js';
+import { linkDocumento, uploadFiles, deleteDocumento, makeDropzone, formatTamanho } from '../lib/storage.js';
 import { openDocModal } from './clientes.js';
 
 export async function render(container, params) {
@@ -38,18 +39,25 @@ export async function render(container, params) {
 
 async function tabDocs(body, proc) {
   body.innerHTML = `
-    <div style="display:flex;justify-content:flex-end;margin-bottom:12px;">
-      <button class="btn-primary" id="btn-novo-doc">+ Adicionar documento</button>
-    </div><div id="lista"></div>`;
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
+      <div id="dropzone-p" class="dropzone">
+        <span>📎 Arraste arquivos aqui ou <button class="btn-link" id="btn-pick-p">selecione</button></span>
+        <input type="file" id="file-input-p" multiple hidden>
+      </div>
+      <button class="btn-secondary" id="btn-link-p">+ Adicionar link externo</button>
+    </div>
+    <div id="lista"></div>`;
   const lista = body.querySelector('#lista');
   const carregar = async () => {
     const docs = await call(supabase.from('documentos').select('*').eq('processo_id', proc.id).order('created_at', { ascending: false }));
     if (!docs) return;
     lista.innerHTML = docs.length === 0 ? '<p style="color:var(--texto-suave)">Nenhum documento neste processo.</p>'
-      : `<table><thead><tr><th>Nome</th><th>Tipo</th><th>Link</th><th>Visível</th><th></th></tr></thead>
+      : `<table><thead><tr><th>Nome</th><th>Tipo</th><th>Origem</th><th>Tamanho</th><th>Visível</th><th></th></tr></thead>
          <tbody>${docs.map(d => `<tr>
-           <td>${escapeHtml(d.nome)}</td><td>${escapeHtml(d.tipo ?? '')}</td>
-           <td><a href="${d.url}" target="_blank">Abrir ↗</a></td>
+           <td><a href="${linkDocumento(d) ?? '#'}" target="_blank" rel="noopener">${escapeHtml(d.nome)} ↗</a></td>
+           <td>${escapeHtml(d.tipo ?? '')}</td>
+           <td>${d.storage_key ? '📦 Storage' : '🔗 Externo'}</td>
+           <td>${d.storage_key ? formatTamanho(d.tamanho_bytes) : ''}</td>
            <td><input type="checkbox" data-toggle-vis="${d.id}" ${d.visivel_cliente ? 'checked' : ''}></td>
            <td><button class="btn-icon" data-del="${d.id}">🗑</button></td>
          </tr>`).join('')}</tbody></table>`;
@@ -58,11 +66,29 @@ async function tabDocs(body, proc) {
     });
     lista.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
       if (!await confirmar('Excluir documento?')) return;
-      await supabase.from('documentos').delete().eq('id', b.dataset.del); carregar();
+      const doc = docs.find(x => x.id === b.dataset.del);
+      const r = await deleteDocumento(doc);
+      if (r.ok) { toast('Documento excluído', 'sucesso'); carregar(); }
+      else toast(r.error, 'erro');
     });
   };
   await carregar();
-  body.querySelector('#btn-novo-doc').onclick = () => openDocModal(proc.cliente_id, proc.id, carregar);
+
+  const fi = body.querySelector('#file-input-p');
+  const dz = body.querySelector('#dropzone-p');
+  body.querySelector('#btn-pick-p').onclick = () => fi.click();
+  fi.onchange = async (e) => {
+    if (e.target.files?.length) {
+      await uploadFiles(e.target.files, { clienteId: proc.cliente_id, processoId: proc.id });
+      fi.value = '';
+      carregar();
+    }
+  };
+  makeDropzone(dz, async (files) => {
+    await uploadFiles(files, { clienteId: proc.cliente_id, processoId: proc.id });
+    carregar();
+  });
+  body.querySelector('#btn-link-p').onclick = () => openDocModal(proc.cliente_id, proc.id, carregar);
 }
 
 async function tabPrazos(body, proc) {

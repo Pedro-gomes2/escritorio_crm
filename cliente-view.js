@@ -1,5 +1,6 @@
 import { supabase } from './supabase-config.js';
 import { data as fmtData, googleCalendarUrl } from './lib/format.js';
+import { linkDocumento } from './lib/storage.js';
 
 const params = new URLSearchParams(location.search);
 const token = params.get('id');
@@ -64,7 +65,7 @@ async function renderResumo(cli) {
       <h2>Documentos gerais</h2>
       ${(docs ?? []).length === 0 ? '<p class="cliente-empty">Nenhum documento público.</p>'
         : docs.map(d => `<div class="cliente-item">
-            <a href="${d.url}" target="_blank"><strong>${escapeHtml(d.nome)}</strong></a>
+            <a href="${linkDocumento(d) ?? '#'}" target="_blank" rel="noopener"><strong>${escapeHtml(d.nome)}</strong></a>
             <div style="font-size:13px;color:var(--texto-suave);">${escapeHtml(d.tipo ?? '')}</div>
           </div>`).join('')}
     </div>`;
@@ -92,7 +93,7 @@ async function renderProcesso(cli, procId) {
       <h2>Documentos do processo</h2>
       ${(docs ?? []).length === 0 ? '<p class="cliente-empty">Nenhum documento.</p>'
         : docs.map(d => `<div class="cliente-item">
-            <a href="${d.url}" target="_blank"><strong>${escapeHtml(d.nome)}</strong></a>
+            <a href="${linkDocumento(d) ?? '#'}" target="_blank" rel="noopener"><strong>${escapeHtml(d.nome)}</strong></a>
             <div style="font-size:13px;color:var(--texto-suave);">${escapeHtml(d.tipo ?? '')}</div>
           </div>`).join('')}
     </div>
