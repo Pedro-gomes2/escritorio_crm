@@ -1,5 +1,5 @@
 import { supabase } from './supabase-config.js';
-import { data as fmtData } from './lib/format.js';
+import { data as fmtData, googleCalendarUrl } from './lib/format.js';
 
 const params = new URLSearchParams(location.search);
 const token = params.get('id');
@@ -45,10 +45,20 @@ async function renderResumo(cli) {
     <div class="cliente-section">
       <h2>Próximos prazos</h2>
       ${(prazos ?? []).length === 0 ? '<p class="cliente-empty">Nenhum prazo público.</p>'
-        : prazos.map(p => `<div class="cliente-item">
-            <strong>${p.tipo === 'audiencia' ? 'Audiência' : 'Prazo'}</strong> — ${escapeHtml(p.descricao ?? '')}
-            <div style="font-size:13px;color:var(--texto-suave);">${fmtData(p.data_hora)}</div>
-          </div>`).join('')}
+        : prazos.map(p => {
+            const gUrl = googleCalendarUrl({
+              titulo: `${p.tipo === 'audiencia' ? 'Audiência' : 'Prazo'}: ${p.descricao ?? ''}`,
+              inicio: p.data_hora,
+              descricao: p.descricao ?? '',
+            });
+            return `<div class="cliente-item" style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+              <div>
+                <strong>${p.tipo === 'audiencia' ? 'Audiência' : 'Prazo'}</strong> — ${escapeHtml(p.descricao ?? '')}
+                <div style="font-size:13px;color:var(--texto-suave);">${fmtData(p.data_hora)}</div>
+              </div>
+              <a href="${gUrl}" target="_blank" rel="noopener" style="font-size:12px;background:#c9a961;color:#0a1a3a;padding:6px 10px;border-radius:6px;text-decoration:none;font-weight:600;white-space:nowrap;">📅 Salvar</a>
+            </div>`;
+          }).join('')}
     </div>
     <div class="cliente-section">
       <h2>Documentos gerais</h2>
@@ -89,10 +99,20 @@ async function renderProcesso(cli, procId) {
     <div class="cliente-section">
       <h2>Prazos e audiências</h2>
       ${(prazos ?? []).length === 0 ? '<p class="cliente-empty">Nenhum prazo.</p>'
-        : prazos.map(p => `<div class="cliente-item">
-            <strong>${p.tipo === 'audiencia' ? 'Audiência' : 'Prazo'}</strong> — ${escapeHtml(p.descricao ?? '')}
-            <div style="font-size:13px;color:var(--texto-suave);">${fmtData(p.data_hora)}</div>
-          </div>`).join('')}
+        : prazos.map(p => {
+            const gUrl = googleCalendarUrl({
+              titulo: `${p.tipo === 'audiencia' ? 'Audiência' : 'Prazo'}: ${p.descricao ?? ''}`,
+              inicio: p.data_hora,
+              descricao: p.descricao ?? '',
+            });
+            return `<div class="cliente-item" style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+              <div>
+                <strong>${p.tipo === 'audiencia' ? 'Audiência' : 'Prazo'}</strong> — ${escapeHtml(p.descricao ?? '')}
+                <div style="font-size:13px;color:var(--texto-suave);">${fmtData(p.data_hora)}</div>
+              </div>
+              <a href="${gUrl}" target="_blank" rel="noopener" style="font-size:12px;background:#c9a961;color:#0a1a3a;padding:6px 10px;border-radius:6px;text-decoration:none;font-weight:600;white-space:nowrap;">📅 Salvar</a>
+            </div>`;
+          }).join('')}
     </div>
     <div class="cliente-section">
       <h2>Histórico de andamentos</h2>

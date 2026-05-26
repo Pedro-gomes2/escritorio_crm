@@ -1,7 +1,6 @@
 import { supabase } from '../supabase-config.js';
 import { call, modal, toast, el, confirmar } from '../lib/ui.js';
-import { data as fmtData } from '../lib/format.js';
-import { syncCalendar } from '../lib/calendar.js';
+import { data as fmtData, googleCalendarUrl } from '../lib/format.js';
 
 export async function render(container) {
   container.innerHTML = '<div class="spinner-wrap"><div class="spinner"></div></div>';
@@ -62,6 +61,11 @@ function makeTarefaCard(tarefa, container, ctx) {
   }
   const responsavel = tarefa.membros;
   const iniciais = responsavel ? responsavel.nome.split(' ').slice(0,2).map(x => x[0]).join('').toUpperCase() : '';
+  const gUrl = tarefa.prazo_final ? googleCalendarUrl({
+    titulo: tarefa.titulo,
+    inicio: tarefa.prazo_final,
+    descricao: [tarefa.descricao, tarefa.clientes?.nome && `Cliente: ${tarefa.clientes.nome}`, tarefa.processos?.numero_processo && `Processo: ${tarefa.processos.numero_processo}`].filter(Boolean).join('\n'),
+  }) : null;
   card.innerHTML = `
     <div class="tarefa-card-titulo">${escapeHtml(tarefa.titulo)}</div>
     <div class="tarefa-card-meta">
@@ -70,7 +74,10 @@ function makeTarefaCard(tarefa, container, ctx) {
     </div>
     <div class="tarefa-card-footer">
       ${txtPrazo ? `<span class="tarefa-prazo ${classePrazo}">⏰ ${txtPrazo}</span>` : '<span></span>'}
-      ${responsavel ? `<span class="tarefa-avatar" style="background:${responsavel.cor ?? '#c9a961'}" title="${escapeHtml(responsavel.nome)}">${iniciais}</span>` : '<span></span>'}
+      <span style="display:flex;gap:4px;align-items:center;">
+        ${gUrl ? `<a class="btn-icon" href="${gUrl}" target="_blank" rel="noopener" title="Adicionar ao Google Calendar" onclick="event.stopPropagation()">📅</a>` : ''}
+        ${responsavel ? `<span class="tarefa-avatar" style="background:${responsavel.cor ?? '#c9a961'}" title="${escapeHtml(responsavel.nome)}">${iniciais}</span>` : ''}
+      </span>
     </div>`;
   card.addEventListener('dragstart', (e) => {
     card.classList.add('dragging');
@@ -148,17 +155,11 @@ async function openTarefaModal(tarefa, container, ctx) {
         cliente_id: b.querySelector('#t-cli').value || null,
         processo_id: b.querySelector('#t-proc').value || null,
       };
-      let resultId = tarefa?.id;
-      if (tarefa) {
-        const { error } = await supabase.from('tarefas').update(payload).eq('id', tarefa.id);
-        if (error) { toast(error.message, 'erro'); return false; }
-      } else {
-        const { data: novo, error } = await supabase.from('tarefas').insert(payload).select().single();
-        if (error) { toast(error.message, 'erro'); return false; }
-        resultId = novo?.id;
-      }
-      if (resultId && payload.prazo_final) syncCalendar('tarefa', resultId, tarefa ? 'update' : 'create');
-      if (resultId && !payload.prazo_final && tarefa?.google_event_id) syncCalendar('tarefa', resultId, 'delete');
+      const q = tarefa
+        ? supabase.from('tarefas').update(payload).eq('id', tarefa.id)
+        : supabase.from('tarefas').insert(payload);
+      const { error } = await q;
+      if (error) { toast(error.message, 'erro'); return false; }
       toast(tarefa ? 'Tarefa atualizada' : 'Tarefa criada', 'sucesso');
       return true;
     },
@@ -166,7 +167,6 @@ async function openTarefaModal(tarefa, container, ctx) {
   if (tarefa) {
     document.querySelector('#btn-excluir')?.addEventListener('click', async () => {
       if (!await confirmar('Excluir esta tarefa?')) return;
-      syncCalendar('tarefa', tarefa.id, 'delete');
       await supabase.from('tarefas').delete().eq('id', tarefa.id);
       document.querySelector('.modal-overlay')?.remove();
       render(container);

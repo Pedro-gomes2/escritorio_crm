@@ -1,7 +1,6 @@
 import { supabase } from '../supabase-config.js';
 import { call, modal, toast, el, confirmar } from '../lib/ui.js';
-import { data as fmtData } from '../lib/format.js';
-import { syncCalendar } from '../lib/calendar.js';
+import { data as fmtData, googleCalendarUrl } from '../lib/format.js';
 import { openDocModal } from './clientes.js';
 
 export async function render(container, params) {
@@ -76,24 +75,30 @@ async function tabPrazos(body, proc) {
     const prazos = await call(supabase.from('prazos_audiencias').select('*').eq('processo_id', proc.id).order('data_hora'));
     if (!prazos) return;
     lista.innerHTML = prazos.length === 0 ? '<p style="color:var(--texto-suave)">Nenhum prazo.</p>'
-      : `<table><thead><tr><th>Tipo</th><th>Descrição</th><th>Data/hora</th><th>Fatal</th><th>Concluído</th><th>Visível</th><th></th></tr></thead>
-         <tbody>${prazos.map(p => `<tr>
-           <td>${p.tipo}</td><td>${escapeHtml(p.descricao ?? '')}</td><td>${fmtData(p.data_hora)}</td>
-           <td><input type="checkbox" data-fatal="${p.id}" ${p.fatal ? 'checked' : ''}></td>
-           <td><input type="checkbox" data-conc="${p.id}" ${p.concluido ? 'checked' : ''}></td>
-           <td><input type="checkbox" data-vis="${p.id}" ${p.visivel_cliente ? 'checked' : ''}></td>
-           <td><button class="btn-icon" data-del="${p.id}">🗑</button></td>
-         </tr>`).join('')}</tbody></table>`;
+      : `<table><thead><tr><th>Tipo</th><th>Descrição</th><th>Data/hora</th><th>Fatal</th><th>Concluído</th><th>Visível</th><th>Google</th><th></th></tr></thead>
+         <tbody>${prazos.map(p => {
+           const gUrl = googleCalendarUrl({
+             titulo: `${p.fatal ? '⚠ FATAL ' : ''}${p.tipo === 'audiencia' ? 'Audiência' : 'Prazo'}: ${p.descricao ?? ''}`,
+             inicio: p.data_hora,
+             descricao: p.descricao ?? '',
+           });
+           return `<tr>
+             <td>${p.tipo}</td><td>${escapeHtml(p.descricao ?? '')}</td><td>${fmtData(p.data_hora)}</td>
+             <td><input type="checkbox" data-fatal="${p.id}" ${p.fatal ? 'checked' : ''}></td>
+             <td><input type="checkbox" data-conc="${p.id}" ${p.concluido ? 'checked' : ''}></td>
+             <td><input type="checkbox" data-vis="${p.id}" ${p.visivel_cliente ? 'checked' : ''}></td>
+             <td><a class="btn-icon" href="${gUrl}" target="_blank" rel="noopener" title="Adicionar ao Google Calendar" onclick="event.stopPropagation()">📅</a></td>
+             <td><button class="btn-icon" data-del="${p.id}">🗑</button></td>
+           </tr>`;
+         }).join('')}</tbody></table>`;
     const wire = (sel, campo) => lista.querySelectorAll(`[${sel}]`).forEach(i => i.onchange = async () => {
       const id = i.getAttribute(sel);
       await supabase.from('prazos_audiencias').update({ [campo]: i.checked }).eq('id', id);
-      if (campo === 'fatal' || campo === 'concluido') syncCalendar('prazo', id, 'update');
     });
     wire('data-fatal', 'fatal'); wire('data-conc', 'concluido'); wire('data-vis', 'visivel_cliente');
     lista.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
       if (!await confirmar('Excluir prazo?')) return;
       const id = b.dataset.del;
-      syncCalendar('prazo', id, 'delete');
       await supabase.from('prazos_audiencias').delete().eq('id', id); carregar();
     });
   };
@@ -114,16 +119,15 @@ async function openPrazoModal(processoId, reload) {
     onConfirm: async (b) => {
       const dh = b.querySelector('#pr-data').value;
       if (!dh) { toast('Data/hora obrigatória', 'erro'); return false; }
-      const { data: novo, error } = await supabase.from('prazos_audiencias').insert({
+      const { error } = await supabase.from('prazos_audiencias').insert({
         processo_id: processoId,
         tipo: b.querySelector('#pr-tipo').value,
         descricao: b.querySelector('#pr-desc').value.trim() || null,
         data_hora: new Date(dh).toISOString(),
         fatal: b.querySelector('#pr-fatal').checked,
         visivel_cliente: b.querySelector('#pr-vis').checked,
-      }).select().single();
+      });
       if (error) { toast(error.message, 'erro'); return false; }
-      if (novo) syncCalendar('prazo', novo.id, 'create');
       reload(); return true;
     },
   });
