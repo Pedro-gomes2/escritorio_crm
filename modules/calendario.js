@@ -1,5 +1,5 @@
 import { supabase } from '../supabase-config.js';
-import { call, modal, el } from '../lib/ui.js';
+import { call, modal, toast, el } from '../lib/ui.js';
 import { data as fmtData } from '../lib/format.js';
 
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -9,7 +9,74 @@ let cursor = new Date();
 cursor.setDate(1);
 
 export async function render(container) {
-  await draw(container);
+  container.innerHTML = `
+    <div class="tabs" style="margin-bottom:16px;">
+      <button class="tab active" data-tab="crm">📅 Calendário CRM</button>
+      <button class="tab" data-tab="google">🔗 Google Calendar</button>
+    </div>
+    <div id="cal-content"></div>`;
+  const content = container.querySelector('#cal-content');
+  container.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+    container.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    if (t.dataset.tab === 'crm') draw(content);
+    else drawGoogle(content);
+  });
+  await draw(content);
+}
+
+function getGoogleEmbedId() {
+  return localStorage.getItem('google_calendar_embed_id') || '';
+}
+function setGoogleEmbedId(v) {
+  if (v) localStorage.setItem('google_calendar_embed_id', v);
+  else localStorage.removeItem('google_calendar_embed_id');
+}
+
+async function drawGoogle(container) {
+  const id = getGoogleEmbedId();
+  if (!id) {
+    container.innerHTML = `
+      <div class="card" style="max-width:600px;margin:40px auto;text-align:center;">
+        <h2 style="margin-bottom:12px;">Conectar Google Calendar</h2>
+        <p style="color:var(--texto-suave);margin-bottom:20px;">
+          Cole abaixo o <strong>ID</strong> do calendar que quer visualizar.<br>
+          (Algo como <code>seu-email@gmail.com</code> ou <code>abc123@group.calendar.google.com</code>)
+        </p>
+        <div class="form-row"><input id="g-id" placeholder="seuemail@gmail.com"></div>
+        <p style="font-size:12px;color:var(--texto-suave);margin-bottom:16px;text-align:left;">
+          <strong>Onde achar o ID:</strong><br>
+          1. Abre <a href="https://calendar.google.com" target="_blank">calendar.google.com</a><br>
+          2. Hover no calendar que quer → 3 pontinhos → "Configurações e compartilhamento"<br>
+          3. Role até "Integrar agenda" → copie o "ID da agenda"<br><br>
+          <strong>Importante:</strong> pra ver os eventos sem precisar logar, o calendar precisa estar
+          <strong>público</strong> (ou você precisa estar logado no Google no mesmo browser).
+        </p>
+        <button class="btn-primary" id="g-salvar">Salvar e visualizar</button>
+      </div>`;
+    container.querySelector('#g-salvar').onclick = () => {
+      const v = container.querySelector('#g-id').value.trim();
+      if (!v) { toast('Cole o ID do calendar', 'erro'); return; }
+      setGoogleEmbedId(v);
+      drawGoogle(container);
+    };
+    return;
+  }
+
+  const encoded = encodeURIComponent(id);
+  const tz = encodeURIComponent('America/Sao_Paulo');
+  const src = `https://calendar.google.com/calendar/embed?src=${encoded}&ctz=${tz}&mode=MONTH&showTitle=0&showPrint=0&showTabs=1&showCalendars=0&bgcolor=%230f1419`;
+
+  container.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <p style="color:var(--texto-suave);font-size:13px;">Conectado a: <code>${escapeHtml(id)}</code></p>
+      <button class="btn-secondary" id="g-trocar">Trocar calendar</button>
+    </div>
+    <iframe src="${src}" style="border:1px solid var(--borda);width:100%;height:calc(100vh - 220px);border-radius:8px;" frameborder="0" scrolling="no"></iframe>`;
+  container.querySelector('#g-trocar').onclick = () => {
+    setGoogleEmbedId('');
+    drawGoogle(container);
+  };
 }
 
 async function draw(container) {
@@ -142,3 +209,6 @@ function corDoTipo(t) {
 }
 
 function escapeHtml(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+// Helper exposto pra outros módulos lerem o ID do embed (caso queiram usar)
+export { getGoogleEmbedId };
