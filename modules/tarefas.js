@@ -1,6 +1,7 @@
 import { supabase } from '../supabase-config.js';
 import { call, modal, toast, el, confirmar } from '../lib/ui.js';
 import { data as fmtData } from '../lib/format.js';
+import { syncCalendar } from '../lib/calendar.js';
 
 export async function render(container) {
   container.innerHTML = '<div class="spinner-wrap"><div class="spinner"></div></div>';
@@ -147,11 +148,17 @@ async function openTarefaModal(tarefa, container, ctx) {
         cliente_id: b.querySelector('#t-cli').value || null,
         processo_id: b.querySelector('#t-proc').value || null,
       };
-      const q = tarefa
-        ? supabase.from('tarefas').update(payload).eq('id', tarefa.id)
-        : supabase.from('tarefas').insert(payload);
-      const { error } = await q;
-      if (error) { toast(error.message, 'erro'); return false; }
+      let resultId = tarefa?.id;
+      if (tarefa) {
+        const { error } = await supabase.from('tarefas').update(payload).eq('id', tarefa.id);
+        if (error) { toast(error.message, 'erro'); return false; }
+      } else {
+        const { data: novo, error } = await supabase.from('tarefas').insert(payload).select().single();
+        if (error) { toast(error.message, 'erro'); return false; }
+        resultId = novo?.id;
+      }
+      if (resultId && payload.prazo_final) syncCalendar('tarefa', resultId, tarefa ? 'update' : 'create');
+      if (resultId && !payload.prazo_final && tarefa?.google_event_id) syncCalendar('tarefa', resultId, 'delete');
       toast(tarefa ? 'Tarefa atualizada' : 'Tarefa criada', 'sucesso');
       return true;
     },
@@ -159,6 +166,7 @@ async function openTarefaModal(tarefa, container, ctx) {
   if (tarefa) {
     document.querySelector('#btn-excluir')?.addEventListener('click', async () => {
       if (!await confirmar('Excluir esta tarefa?')) return;
+      syncCalendar('tarefa', tarefa.id, 'delete');
       await supabase.from('tarefas').delete().eq('id', tarefa.id);
       document.querySelector('.modal-overlay')?.remove();
       render(container);

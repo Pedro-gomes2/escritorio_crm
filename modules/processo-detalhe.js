@@ -1,6 +1,7 @@
 import { supabase } from '../supabase-config.js';
 import { call, modal, toast, el, confirmar } from '../lib/ui.js';
 import { data as fmtData } from '../lib/format.js';
+import { syncCalendar } from '../lib/calendar.js';
 import { openDocModal } from './clientes.js';
 
 export async function render(container, params) {
@@ -84,12 +85,16 @@ async function tabPrazos(body, proc) {
            <td><button class="btn-icon" data-del="${p.id}">🗑</button></td>
          </tr>`).join('')}</tbody></table>`;
     const wire = (sel, campo) => lista.querySelectorAll(`[${sel}]`).forEach(i => i.onchange = async () => {
-      await supabase.from('prazos_audiencias').update({ [campo]: i.checked }).eq('id', i.getAttribute(sel));
+      const id = i.getAttribute(sel);
+      await supabase.from('prazos_audiencias').update({ [campo]: i.checked }).eq('id', id);
+      if (campo === 'fatal' || campo === 'concluido') syncCalendar('prazo', id, 'update');
     });
     wire('data-fatal', 'fatal'); wire('data-conc', 'concluido'); wire('data-vis', 'visivel_cliente');
     lista.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
       if (!await confirmar('Excluir prazo?')) return;
-      await supabase.from('prazos_audiencias').delete().eq('id', b.dataset.del); carregar();
+      const id = b.dataset.del;
+      syncCalendar('prazo', id, 'delete');
+      await supabase.from('prazos_audiencias').delete().eq('id', id); carregar();
     });
   };
   await carregar();
@@ -109,15 +114,16 @@ async function openPrazoModal(processoId, reload) {
     onConfirm: async (b) => {
       const dh = b.querySelector('#pr-data').value;
       if (!dh) { toast('Data/hora obrigatória', 'erro'); return false; }
-      const { error } = await supabase.from('prazos_audiencias').insert({
+      const { data: novo, error } = await supabase.from('prazos_audiencias').insert({
         processo_id: processoId,
         tipo: b.querySelector('#pr-tipo').value,
         descricao: b.querySelector('#pr-desc').value.trim() || null,
         data_hora: new Date(dh).toISOString(),
         fatal: b.querySelector('#pr-fatal').checked,
         visivel_cliente: b.querySelector('#pr-vis').checked,
-      });
+      }).select().single();
       if (error) { toast(error.message, 'erro'); return false; }
+      if (novo) syncCalendar('prazo', novo.id, 'create');
       reload(); return true;
     },
   });

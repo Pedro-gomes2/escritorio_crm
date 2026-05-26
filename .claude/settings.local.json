@@ -17,7 +17,8 @@
       "Bash(curl -s \"http://localhost:8080/instance/qrCode/kelly\" -H \"apikey: kelly-evo-2026-MUDE-ISTO\")",
       "Bash(curl -s \"http://localhost:8080/instance/qr/kelly\" -H \"apikey: kelly-evo-2026-MUDE-ISTO\")",
       "Bash(git add *)",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "Bash(npm test *)"
     ]
   }
 }
