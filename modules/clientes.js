@@ -2,6 +2,7 @@ import { supabase } from '../supabase-config.js';
 import { call, modal, toast, el, confirmar, modalConfirmDigitando } from '../lib/ui.js';
 import { telefone as fmtTel, whatsappLink, money, data as fmtData } from '../lib/format.js';
 import { linkDocumento, uploadFiles, deleteDocumento, makeDropzone, formatTamanho } from '../lib/storage.js';
+import { uuidv4 } from '../lib/uuid.js';
 
 export async function render(container, params = {}) {
   if (params.id) return renderPerfil(container, params.id);
@@ -305,7 +306,7 @@ function tabAcesso(body, cli, reload) {
   };
   body.querySelector('#btn-regen').onclick = async () => {
     if (!await confirmar('Regenerar invalida o link atual. Continuar?')) return;
-    const novo = crypto.randomUUID();
+    const novo = uuidv4();
     const { error } = await supabase.from('clientes').update({ token_consulta: novo }).eq('id', cli.id);
     if (error) toast(error.message, 'erro'); else { toast('Token regenerado', 'sucesso'); reload(); }
   };
