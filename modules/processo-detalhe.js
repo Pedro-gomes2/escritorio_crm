@@ -3,12 +3,13 @@ import { call, modal, toast, el, confirmar } from '../lib/ui.js';
 import { data as fmtData, googleCalendarUrl } from '../lib/format.js';
 import { linkDocumento, uploadFiles, deleteDocumento, makeDropzone, formatTamanho } from '../lib/storage.js';
 import { openDocModal, abrirGerarPeca } from './clientes.js';
+import { abrirMenuAutomacoes } from '../lib/automacao.js';
 
 export async function render(container, params) {
   if (!params?.id) { container.innerHTML = '<p>Processo não informado.</p>'; return; }
   const id = params.id;
   container.innerHTML = '<div class="spinner-wrap"><div class="spinner"></div></div>';
-  const proc = await call(supabase.from('processos').select('*, clientes(id, nome)').eq('id', id).single());
+  const proc = await call(supabase.from('processos').select('*, clientes(*)').eq('id', id).single());
   if (!proc) return;
   container.innerHTML = `
     <header style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
@@ -18,7 +19,12 @@ export async function render(container, params) {
         <p style="color:var(--texto-suave);font-size:13px;">${escapeHtml(proc.vara ?? '')} · ${escapeHtml(proc.comarca ?? '')} · ${escapeHtml(proc.area ?? '')} · <span class="badge badge-${proc.status}">${proc.status}</span> ${proc.visivel_cliente ? '· 👁️ visível ao cliente' : ''}</p>
         <p style="margin-top:8px;">${escapeHtml(proc.objeto ?? '')}</p>
       </div>
-      <button class="btn-secondary" id="btn-gerar-peca-proc">📄 Gerar peça</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn-secondary" id="btn-aut-proc">⚡ Automações</button>
+        <button class="btn-secondary" id="btn-gerar-peca-proc">📄 Gerar peça</button>
+        <button class="btn-secondary" id="btn-editar-proc">✏️ Editar</button>
+        <button class="btn-danger" id="btn-excluir-proc">🗑 Excluir</button>
+      </div>
     </header>
     <div class="tabs">
       <button class="tab active" data-tab="documentos">Documentos</button>
@@ -39,8 +45,61 @@ export async function render(container, params) {
   });
   container.querySelector('#btn-gerar-peca-proc').onclick = () =>
     abrirGerarPeca(proc.clientes, proc.id);
+  container.querySelector('#btn-aut-proc').onclick = () =>
+    abrirMenuAutomacoes('processo', proc.id, { processo: proc, cliente: proc.clientes });
+  container.querySelector('#btn-editar-proc').onclick = () =>
+    abrirEditProcessoModal(proc, () => render(container, { id }));
+  container.querySelector('#btn-excluir-proc').onclick = () =>
+    excluirProcesso(proc);
   tabs.documentos();
 }
+
+async function abrirEditProcessoModal(proc, reload) {
+  const form = el('div');
+  form.innerHTML = `
+    <div class="form-row"><label>Número do processo</label><input id="ep-num" value="${escapeAttr(proc.numero_processo ?? '')}"></div>
+    <div class="form-row"><label>Vara</label><input id="ep-vara" value="${escapeAttr(proc.vara ?? '')}"></div>
+    <div class="form-row"><label>Comarca</label><input id="ep-com" value="${escapeAttr(proc.comarca ?? '')}"></div>
+    <div class="form-row"><label>Área</label><input id="ep-area" value="${escapeAttr(proc.area ?? '')}" placeholder="cível, trabalhista, criminal..."></div>
+    <div class="form-row"><label>Status</label><select id="ep-status">
+      <option value="ativo" ${proc.status === 'ativo' ? 'selected' : ''}>Ativo</option>
+      <option value="arquivado" ${proc.status === 'arquivado' ? 'selected' : ''}>Arquivado</option>
+      <option value="suspenso" ${proc.status === 'suspenso' ? 'selected' : ''}>Suspenso</option>
+    </select></div>
+    <div class="form-row"><label>Objeto</label><textarea id="ep-obj" rows="3">${escapeHtml(proc.objeto ?? '')}</textarea></div>
+    <div class="form-row"><label><input type="checkbox" id="ep-vis" ${proc.visivel_cliente ? 'checked' : ''}> Visível para o cliente</label></div>`;
+  const ok = await modal({
+    titulo: 'Editar processo',
+    conteudo: form,
+    textoConfirm: 'Salvar',
+    onConfirm: async (b) => {
+      const payload = {
+        numero_processo: b.querySelector('#ep-num').value.trim() || null,
+        vara: b.querySelector('#ep-vara').value.trim() || null,
+        comarca: b.querySelector('#ep-com').value.trim() || null,
+        area: b.querySelector('#ep-area').value.trim() || null,
+        status: b.querySelector('#ep-status').value,
+        objeto: b.querySelector('#ep-obj').value.trim() || null,
+        visivel_cliente: b.querySelector('#ep-vis').checked,
+      };
+      const { error } = await supabase.from('processos').update(payload).eq('id', proc.id);
+      if (error) { toast(error.message, 'erro'); return false; }
+      toast('Processo atualizado', 'sucesso');
+      return true;
+    },
+  });
+  if (ok) reload();
+}
+
+async function excluirProcesso(proc) {
+  if (!await confirmar(`Excluir este processo? Todos os prazos, andamentos e documentos vinculados serão apagados também.`)) return;
+  const { error } = await supabase.from('processos').delete().eq('id', proc.id);
+  if (error) { toast(error.message, 'erro'); return; }
+  toast('Processo excluído', 'sucesso');
+  location.hash = `#clientes/${proc.cliente_id}`;
+}
+
+function escapeAttr(s) { return escapeHtml(s).replace(/'/g, '&#39;'); }
 
 async function tabDocs(body, proc) {
   body.innerHTML = `

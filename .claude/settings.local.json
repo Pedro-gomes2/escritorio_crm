@@ -18,7 +18,15 @@
       "Bash(curl -s \"http://localhost:8080/instance/qr/kelly\" -H \"apikey: kelly-evo-2026-MUDE-ISTO\")",
       "Bash(git add *)",
       "Bash(git commit *)",
-      "Bash(npm test *)"
+      "Bash(npm test *)",
+      "mcp__d9880e2a-4d42-4119-a813-38c3f5a5f266__search_workflows",
+      "mcp__d9880e2a-4d42-4119-a813-38c3f5a5f266__get_workflow_details",
+      "mcp__d9880e2a-4d42-4119-a813-38c3f5a5f266__list_credentials",
+      "mcp__d9880e2a-4d42-4119-a813-38c3f5a5f266__update_workflow",
+      "mcp__d9880e2a-4d42-4119-a813-38c3f5a5f266__validate_workflow",
+      "mcp__d9880e2a-4d42-4119-a813-38c3f5a5f266__search_executions",
+      "mcp__d9880e2a-4d42-4119-a813-38c3f5a5f266__get_execution",
+      "mcp__d9880e2a-4d42-4119-a813-38c3f5a5f266__publish_workflow"
     ]
   }
 }

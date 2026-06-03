@@ -3,7 +3,50 @@ import { parseHash } from './lib/router.js';
 import { supabase } from './supabase-config.js';
 import { toast } from './lib/ui.js';
 import { data as fmtData } from './lib/format.js';
+import { subscribeChanges } from './lib/realtime.js';
 export { parseHash };
+
+let bellPulseTimeout = null;
+function pulseBell() {
+  const btn = document.getElementById('bell-btn');
+  if (!btn) return;
+  btn.classList.add('bell-pulse');
+  clearTimeout(bellPulseTimeout);
+  bellPulseTimeout = setTimeout(() => btn.classList.remove('bell-pulse'), 3000);
+}
+
+// URL do webhook de envio (mesma do crm.js)
+const RESPONDER_WEBHOOK_URL = 'https://pedrogomes22.app.n8n.cloud/webhook/responder-whatsapp';
+
+async function tentarAutoResposta(msg) {
+  try {
+    const { data: cfg } = await supabase.from('escritorio').select('*').eq('id', 1).maybeSingle();
+    if (!cfg?.auto_resposta_ativa || !cfg?.auto_resposta_msg) return;
+    // Checa se está fora do horário
+    const { data: dentroResp } = await supabase.rpc('dentro_horario_comercial');
+    if (dentroResp === true) return; // dentro do horário → não responde auto
+    // Pega o lead pra checar última auto-resposta
+    const { data: lead } = await supabase.from('leads_crm')
+      .select('id, wa_phone, ultima_auto_resposta_at')
+      .eq('id', msg.lead_id)
+      .maybeSingle();
+    if (!lead?.wa_phone) return;
+    if (lead.ultima_auto_resposta_at) {
+      const ultima = new Date(lead.ultima_auto_resposta_at).getTime();
+      // Não responde mais que 1x a cada 4h
+      if (Date.now() - ultima < 4 * 3600 * 1000) return;
+    }
+    // Dispara webhook responder
+    await fetch(RESPONDER_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lead_id: lead.id, wa_phone: lead.wa_phone, texto: cfg.auto_resposta_msg }),
+    });
+    await supabase.from('leads_crm').update({ ultima_auto_resposta_at: new Date().toISOString() }).eq('id', lead.id);
+  } catch (e) {
+    console.warn('[auto-resposta] falhou:', e);
+  }
+}
 
 const MODULES = {
   dashboard: () => import('./modules/dashboard.js'),
@@ -17,6 +60,7 @@ const MODULES = {
   calendario: () => import('./modules/calendario.js'),
   config: () => import('./modules/configuracoes.js'),
   modelos: () => import('./modules/modelos.js'),
+  'crm-dashboard': () => import('./modules/crm-dashboard.js'),
 };
 
 async function route() {
@@ -48,6 +92,7 @@ function setBreadcrumb(module) {
     prazos: 'Prazos & Audiências', financeiro: 'Financeiro',
     tarefas: 'Tarefas (Kanban)', calendario: 'Calendário',
     config: 'Configurações', modelos: 'Modelos de peças',
+    'crm-dashboard': '📊 Dashboard CRM',
   };
   const el = document.getElementById('breadcrumb');
   if (el) el.textContent = map[module] ?? '';
@@ -83,7 +128,7 @@ async function loadBellAlerts() {
   const em24h = new Date(agora.getTime() + 24 * 3600 * 1000);
   const em48h = new Date(agora.getTime() + 48 * 3600 * 1000);
 
-  const [prazosResp, tarefasResp] = await Promise.all([
+  const [prazosResp, tarefasResp, leadsResp] = await Promise.all([
     supabase.from('prazos_audiencias')
       .select('id, tipo, descricao, data_hora, fatal, processo_id, processos!inner(numero_processo, clientes!inner(nome))')
       .eq('concluido', false)
@@ -94,9 +139,26 @@ async function loadBellAlerts() {
       .not('prazo_final', 'is', null)
       .lte('prazo_final', em48h.toISOString())
       .order('prazo_final'),
+    supabase.from('leads_crm')
+      .select('id, nome, wa_phone, mensagens_nao_lidas, ultima_mensagem_at, origem')
+      .gt('mensagens_nao_lidas', 0)
+      .order('ultima_mensagem_at', { ascending: false })
+      .limit(15),
   ]);
 
   const items = [];
+  (leadsResp.data ?? []).forEach(l => {
+    items.push({
+      tipo: '💬 WhatsApp',
+      fatal: false,
+      urgente: true,
+      titulo: `${l.nome} (${l.mensagens_nao_lidas} nova${l.mensagens_nao_lidas > 1 ? 's' : ''})`,
+      data: l.ultima_mensagem_at ?? new Date().toISOString(),
+      meta: l.wa_phone ?? '',
+      href: '#crm',
+      categoria: 'msg',
+    });
+  });
   (prazosResp.data ?? []).forEach(p => {
     const t = new Date(p.data_hora);
     const urgente = t <= em24h;
@@ -123,7 +185,12 @@ async function loadBellAlerts() {
       href: '#tarefas',
     });
   });
-  items.sort((a, b) => new Date(a.data) - new Date(b.data));
+  // Mensagens primeiro, depois por data
+  items.sort((a, b) => {
+    if (a.categoria === 'msg' && b.categoria !== 'msg') return -1;
+    if (b.categoria === 'msg' && a.categoria !== 'msg') return 1;
+    return new Date(a.data) - new Date(b.data);
+  });
   return items;
 }
 
@@ -222,6 +289,14 @@ async function init() {
   setupGlobalSearch();
   await refreshBell();
   setInterval(refreshBell, 60_000);
+  // Realtime: nova mensagem WhatsApp → refresh sino + flash visual + auto-resposta
+  subscribeChanges('crm_mensagens', undefined, async (msg) => {
+    if (msg.direcao === 'recebida') {
+      pulseBell();
+      await refreshBell();
+      await tentarAutoResposta(msg);
+    }
+  });
   window.addEventListener('hashchange', route);
   await route();
 }
